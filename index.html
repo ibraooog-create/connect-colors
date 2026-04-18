@@ -3,39 +3,74 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>ربط الألوان - توزيع عشوائي ذكي</title>
+    <title>ربط الألوان - التصميم الذكي</title>
     <style>
-        :root { --main-bg: #1a1a2e; --accent: #4eeff9; --danger: #e74c3c; }
+        :root { --main-bg: #1a1a2e; --panel-bg: #16213e; --accent: #4eeff9; --danger: #e74c3c; }
         * { box-sizing: border-box; touch-action: none; user-select: none; }
+        
         body { 
             margin: 0; background: var(--main-bg); color: white; 
-            font-family: system-ui, sans-serif; display: flex; 
-            flex-direction: column; align-items: center; height: 100vh; overflow: hidden;
+            font-family: system-ui, sans-serif; height: 100vh; display: flex; overflow: hidden;
         }
-        .top-bar { 
-            width: 100%; padding: 10px 20px; display: flex; 
-            justify-content: space-between; align-items: center;
-            background: rgba(0,0,0,0.3); border-bottom: 2px solid #0f3460;
+
+        /* الحاوية الرئيسية: أفقي في الكمبيوتر ورأسي في الجوال */
+        .main-layout {
+            display: flex; width: 100%; height: 100%; flex-direction: row;
         }
-        .game-container {
-            width: 98%; flex-grow: 1; display: flex; 
-            justify-content: center; align-items: center; padding: 5px 0;
+
+        /* لوحة التحكم */
+        .side-panel {
+            width: 250px; background: var(--panel-bg); border-left: 3px solid #0f3460;
+            display: flex; flex-direction: column; padding: 20px; gap: 20px;
+            box-shadow: 5px 0 15px rgba(0,0,0,0.3); z-index: 10;
         }
+
+        .side-panel h2 { margin: 0; color: var(--accent); font-size: 1.5rem; text-align: center; }
+        
+        .stat-box {
+            background: rgba(0,0,0,0.2); padding: 15px; border-radius: 12px;
+            border: 1px solid #0f3460; text-align: center;
+        }
+        .stat-label { font-size: 0.8rem; color: #8a8aa3; margin-bottom: 5px; }
+        .stat-value { font-size: 1.2rem; font-weight: bold; color: var(--accent); }
+
+        /* منطقة اللعب */
+        .game-area {
+            flex-grow: 1; display: flex; justify-content: center; align-items: center;
+            padding: 20px; background: var(--main-bg); position: relative;
+        }
+
         canvas { 
-            background: #16213e; border: 4px solid #0f3460; border-radius: 15px; 
-            max-width: 100%; max-height: 80vh; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            background: #0f3460; border: 4px solid #16213e; border-radius: 20px; 
+            max-width: 100%; max-height: 100%; box-shadow: 0 0 30px rgba(0,0,0,0.5);
         }
-        .bottom-controls { padding: 15px; width: 100%; display: flex; justify-content: center; gap: 20px; }
+
         button { 
-            border: none; color: white; padding: 12px 25px; border-radius: 30px; 
-            cursor: pointer; font-weight: bold; font-size: 1rem;
+            border: none; color: white; padding: 15px; border-radius: 15px; 
+            cursor: pointer; font-weight: bold; font-size: 1rem; transition: 0.3s;
+            background: var(--danger); box-shadow: 0 4px 10px rgba(231, 76, 60, 0.3);
+            margin-top: auto; /* يدفع الزر للأسفل في اللوحة الجانبية */
         }
-        .btn-undo { background: #f39c12; }
-        .btn-reset { background: var(--danger); }
+        button:active { transform: scale(0.95); }
+
+        /* التعديل الخاص بالجوال (Media Query) */
+        @media (max-width: 768px) {
+            .main-layout { flex-direction: column; }
+            .side-panel { 
+                width: 100%; height: auto; border-left: none; border-bottom: 3px solid #0f3460;
+                flex-direction: row; flex-wrap: wrap; padding: 10px; gap: 10px;
+                justify-content: space-around; align-items: center;
+            }
+            .side-panel h2 { width: 100%; font-size: 1.1rem; }
+            .stat-box { padding: 8px 15px; flex-grow: 1; }
+            button { margin-top: 0; width: 100%; padding: 10px; }
+            .game-area { padding: 10px; }
+        }
+
         #notification {
             position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0);
-            background: rgba(46, 204, 113, 0.95); padding: 25px 50px; border-radius: 20px;
-            font-size: 2rem; z-index: 100; transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            background: rgba(46, 204, 113, 0.95); padding: 25px 40px; border-radius: 20px;
+            font-size: 1.8rem; z-index: 100; transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
         }
         #notification.show { transform: translate(-50%, -50%) scale(1); }
     </style>
@@ -44,31 +79,46 @@
 
     <div id="notification">أحسنت! 🌟</div>
 
-    <div class="top-bar">
-        <h2 style="margin:0; font-size: 1.2rem;">ربط الألوان 🎨</h2>
-        <div>المرحلة: <span id="levelDisplay" style="color:var(--accent)">1</span></div>
-        <div>الوقت: <span id="timer" style="color:var(--accent)">0.0</span>ث</div>
-    </div>
+    <div class="main-layout">
+        <div class="side-panel">
+            <h2>ربط الألوان 🎨</h2>
+            
+            <div class="stat-box">
+                <div class="stat-label">المرحلة الحالية</div>
+                <div id="levelDisplay" class="stat-value">1</div>
+            </div>
 
-    <div class="game-container">
-        <canvas id="gameCanvas"></canvas>
-    </div>
+            <div class="stat-box">
+                <div class="stat-label">مدة اللعب الكلية</div>
+                <div class="stat-value"><span id="totalTimer">0</span> ثانية</div>
+            </div>
 
-    <div class="bottom-controls">
-        <button class="btn-undo" onclick="undoLastMove()">↩️ تراجع</button>
-        <button class="btn-reset" onclick="resetLevel()">🔄 مسح الكل</button>
+            <button onclick="restartWholeGame()">🔄 بدء من جديد</button>
+        </div>
+
+        <div class="game-area">
+            <canvas id="gameCanvas"></canvas>
+        </div>
     </div>
 
     <script>
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
-        const GAME_WIDTH = 900; 
-        const GAME_HEIGHT = 500; 
-        canvas.width = GAME_WIDTH;
-        canvas.height = GAME_HEIGHT;
+        let GAME_WIDTH, GAME_HEIGHT;
+
+        function updateCanvasSize() {
+            const isPortrait = window.innerHeight > window.innerWidth;
+            if (isPortrait) {
+                GAME_WIDTH = 500; GAME_HEIGHT = 750;
+            } else {
+                GAME_WIDTH = 850; GAME_HEIGHT = 550;
+            }
+            canvas.width = GAME_WIDTH;
+            canvas.height = GAME_HEIGHT;
+        }
 
         let currentLevel = 1, pairs = [], drawing = false, currentPath = [], currentColor = null, completedPaths = [];
-        let startNode = null, startTime, timerInterval;
+        let startNode = null, totalSeconds = 0, timerInterval;
         const colors = ['#FF3E3E', '#3EACFF', '#3EFF5E', '#FFFB3E', '#FF3EFA', '#FFA53E', '#A53EFF', '#3EFFFF', '#FFFFFF', '#808080'];
 
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -78,30 +128,42 @@
                 const gain = audioCtx.createGain();
                 osc.type = type; osc.frequency.value = f;
                 osc.connect(gain); gain.connect(audioCtx.destination);
-                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
-                osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.1);
             } catch(e) {}
+        }
+
+        function startGlobalTimer() {
+            if (timerInterval) return;
+            timerInterval = setInterval(() => {
+                totalSeconds++;
+                document.getElementById('totalTimer').innerText = totalSeconds;
+            }, 1000);
+        }
+
+        function restartWholeGame() {
+            clearInterval(timerInterval);
+            timerInterval = null; totalSeconds = 0; currentLevel = 1;
+            document.getElementById('totalTimer').innerText = "0";
+            updateCanvasSize();
+            initLevel(currentLevel);
+            startGlobalTimer();
+            playSound(200);
         }
 
         function initLevel(level) {
             pairs = []; completedPaths = [];
             let numPairs = Math.min(level + 1, 10);
             document.getElementById('levelDisplay').innerText = level;
-
-            const minDistance = 80; // المسافة الدنيا المسموحة بين أي كرتين
+            const minDistance = 75;
 
             for (let i = 0; i < numPairs; i++) {
-                // وضع كرتين لكل لون
                 for(let j=0; j<2; j++) {
-                    let attempts = 0;
-                    let placed = false;
-                    while(!placed && attempts < 100) {
+                    let attempts = 0, placed = false;
+                    while(!placed && attempts < 200) {
                         let x = 60 + Math.random() * (GAME_WIDTH - 120);
                         let y = 60 + Math.random() * (GAME_HEIGHT - 120);
-                        
-                        // التحقق من البعد عن الكرات الموجودة مسبقاً
                         let tooClose = pairs.some(p => Math.hypot(p.x - x, p.y - y) < minDistance);
-                        
                         if(!tooClose) {
                             pairs.push({ x, y, color: colors[i], id: i });
                             placed = true;
@@ -110,25 +172,17 @@
                     }
                 }
             }
-            startTimer(); draw();
-        }
-
-        function undoLastMove() { if(completedPaths.length>0){completedPaths.pop(); playSound(300); draw();}}
-        function resetLevel() { completedPaths = []; playSound(200); draw(); }
-
-        function startTimer() {
-            clearInterval(timerInterval); startTime = Date.now();
-            timerInterval = setInterval(() => {
-                document.getElementById('timer').innerText = ((Date.now() - startTime) / 1000).toFixed(1);
-            }, 100);
+            draw();
         }
 
         function draw() {
             ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
             
-            // رسم شبكة خفيفة جداً للخلفية لإعطاء مظهر تقني
-            ctx.strokeStyle = "rgba(255,255,255,0.03)";
+            // خلفية تقنية (Grid)
+            ctx.strokeStyle = "rgba(255,255,255,0.05)";
+            ctx.lineWidth = 1;
             for(let i=0; i<GAME_WIDTH; i+=40) { ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,GAME_HEIGHT); ctx.stroke(); }
+            for(let j=0; j<GAME_HEIGHT; j+=40) { ctx.beginPath(); ctx.moveTo(0,j); ctx.lineTo(GAME_WIDTH,j); ctx.stroke(); }
 
             completedPaths.forEach(cp => {
                 ctx.beginPath(); ctx.strokeStyle = cp.color; ctx.lineWidth = 18;
@@ -136,16 +190,23 @@
                 ctx.moveTo(cp.path[0].x, cp.path[0].y);
                 cp.path.forEach(p => ctx.lineTo(p.x, p.y)); ctx.stroke();
             });
-            if (drawing) {
+
+            if (drawing && currentPath.length > 0) {
                 ctx.beginPath(); ctx.strokeStyle = currentColor; ctx.lineWidth = 18;
                 ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+                ctx.shadowBlur = 10; ctx.shadowColor = currentColor;
                 ctx.moveTo(currentPath[0].x, currentPath[0].y);
                 currentPath.forEach(p => ctx.lineTo(p.x, p.y)); ctx.stroke();
+                ctx.shadowBlur = 0;
             }
+
             pairs.forEach(p => {
                 ctx.beginPath(); ctx.arc(p.x, p.y, 28, 0, Math.PI*2);
                 ctx.fillStyle = p.color; ctx.fill();
                 ctx.strokeStyle = 'white'; ctx.lineWidth = 5; ctx.stroke();
+                // إضافة لمعة للدوائر
+                ctx.beginPath(); ctx.arc(p.x - 8, p.y - 8, 6, 0, Math.PI*2);
+                ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fill();
             });
         }
 
@@ -153,16 +214,17 @@
             const rect = canvas.getBoundingClientRect();
             const scaleX = canvas.width / rect.width;
             const scaleY = canvas.height / rect.height;
-            const cx = e.touches ? e.touches[0].clientX : e.clientX;
-            const cy = e.touches ? e.touches[0].clientY : e.clientY;
-            return { x: (cx - rect.left) * scaleX, y: (cy - rect.top) * scaleY };
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
         }
 
         const handleStart = (e) => {
             const pos = getMousePos(e);
             const hit = pairs.find(p => Math.hypot(p.x - pos.x, p.y - pos.y) < 45);
             if (hit) {
-                audioCtx.resume(); playSound(440);
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                playSound(440);
                 completedPaths = completedPaths.filter(p => p.color !== hit.color);
                 drawing = true; currentColor = hit.color; startNode = hit;
                 currentPath = [{x: hit.x, y: hit.y}];
@@ -172,15 +234,28 @@
         const handleMove = (e) => {
             if (!drawing) return;
             const pos = getMousePos(e);
+
+            // شرط الاختفاء عند الخروج من المربع
+            if (pos.x < 0 || pos.x > GAME_WIDTH || pos.y < 0 || pos.y > GAME_HEIGHT) {
+                cancelPath(); return;
+            }
+
             const intersection = completedPaths.some(cp => cp.path.some(p => Math.hypot(p.x - pos.x, p.y - pos.y) < 12));
-            if (intersection) { playSound(150, 'square'); drawing = false; draw(); return; }
+            if (intersection) { cancelPath(); return; }
+            
             currentPath.push(pos); draw();
         };
+
+        function cancelPath() {
+            playSound(150, 'square');
+            currentPath = []; drawing = false; draw();
+        }
 
         const handleEnd = () => {
             if (!drawing) return;
             const pos = currentPath[currentPath.length - 1];
             const hit = pairs.find(p => Math.hypot(p.x - pos.x, p.y - pos.y) < 45);
+            
             if (hit && hit.color === currentColor && hit !== startNode) {
                 currentPath[currentPath.length - 1] = {x: hit.x, y: hit.y};
                 completedPaths.push({color: currentColor, path: [...currentPath]});
@@ -191,17 +266,21 @@
                         currentLevel++; initLevel(currentLevel);
                     }, 1200);
                 }
-            }
+            } else { currentPath = []; }
             drawing = false; draw();
         };
 
-        canvas.addEventListener('mousedown', handleStart); canvas.addEventListener('mousemove', handleMove);
+        canvas.addEventListener('mousedown', handleStart);
+        window.addEventListener('mousemove', handleMove);
         window.addEventListener('mouseup', handleEnd);
-        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); handleStart(e); });
-        canvas.addEventListener('touchmove', (e) => { e.preventDefault(); handleMove(e); });
-        canvas.addEventListener('touchend', handleEnd);
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); handleStart(e); }, {passive: false});
+        window.addEventListener('touchmove', (e) => { if(drawing) { e.preventDefault(); handleMove(e); } }, {passive: false});
+        window.addEventListener('touchend', handleEnd);
 
+        updateCanvasSize();
         initLevel(currentLevel);
+        startGlobalTimer();
+        window.addEventListener('resize', () => { updateCanvasSize(); draw(); });
     </script>
 </body>
 </html>
