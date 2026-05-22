@@ -10,12 +10,22 @@
         
         body { 
             margin: 0; background: var(--main-bg); color: white; 
-            font-family: system-ui, sans-serif; height: 100vh; display: flex; overflow: hidden;
+            font-family: system-ui, sans-serif; height: 100vh; display: flex; 
+            justify-content: center; align-items: center; overflow: hidden;
         }
 
-        /* الحاوية الرئيسية: أفقي في الكمبيوتر ورأسي في الجوال */
+        /* الحاوية الرئيسية */
         .main-layout {
-            display: flex; width: 100%; height: 100%; flex-direction: row;
+            display: flex; 
+            width: 100%; 
+            height: 100%; 
+            max-width: 1200px; 
+            max-height: 90vh;
+            flex-direction: row;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+            margin: auto;
         }
 
         /* لوحة التحكم */
@@ -43,19 +53,21 @@
         canvas { 
             background: #0f3460; border: 4px solid #16213e; border-radius: 20px; 
             max-width: 100%; max-height: 100%; box-shadow: 0 0 30px rgba(0,0,0,0.5);
+            object-fit: contain;
         }
 
         button { 
             border: none; color: white; padding: 15px; border-radius: 15px; 
             cursor: pointer; font-weight: bold; font-size: 1rem; transition: 0.3s;
             background: var(--danger); box-shadow: 0 4px 10px rgba(231, 76, 60, 0.3);
-            margin-top: auto; /* يدفع الزر للأسفل في اللوحة الجانبية */
+            margin-top: auto; 
         }
         button:active { transform: scale(0.95); }
 
-        /* التعديل الخاص بالجوال (Media Query) */
+        /* التعديل الخاص بالجوال */
         @media (max-width: 768px) {
-            .main-layout { flex-direction: column; }
+            body { padding: 10px; }
+            .main-layout { flex-direction: column; max-height: 100vh; border-radius: 15px; }
             .side-panel { 
                 width: 100%; height: auto; border-left: none; border-bottom: 3px solid #0f3460;
                 flex-direction: row; flex-wrap: wrap; padding: 10px; gap: 10px;
@@ -64,7 +76,7 @@
             .side-panel h2 { width: 100%; font-size: 1.1rem; }
             .stat-box { padding: 8px 15px; flex-grow: 1; }
             button { margin-top: 0; width: 100%; padding: 10px; }
-            .game-area { padding: 10px; }
+            .game-area { padding: 10px; flex-grow: 1; }
         }
 
         #notification {
@@ -105,6 +117,13 @@
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
         let GAME_WIDTH, GAME_HEIGHT;
+
+        // ثوابت اللعبة
+        const NODE_RADIUS = 28;  // نصف قطر الدائرة الرسومية
+        const HIT_RADIUS = 40;   // نصف قطر منطقة تفعيل اللمس/الربط
+        const LINE_WIDTH = 18;   // عرض الخط
+        // الحد الأقصى المسموح للاقتراب من الكرات العوائق
+        const COLLISION_THRESHOLD = NODE_RADIUS + (LINE_WIDTH / 2) - 4; 
 
         function updateCanvasSize() {
             const isPortrait = window.innerHeight > window.innerWidth;
@@ -155,7 +174,7 @@
             pairs = []; completedPaths = [];
             let numPairs = Math.min(level + 1, 10);
             document.getElementById('levelDisplay').innerText = level;
-            const minDistance = 75;
+            const minDistance = 90; 
 
             for (let i = 0; i < numPairs; i++) {
                 for(let j=0; j<2; j++) {
@@ -178,21 +197,23 @@
         function draw() {
             ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
             
-            // خلفية تقنية (Grid)
+            // 1. رسم الشبكة الخلفية
             ctx.strokeStyle = "rgba(255,255,255,0.05)";
             ctx.lineWidth = 1;
             for(let i=0; i<GAME_WIDTH; i+=40) { ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,GAME_HEIGHT); ctx.stroke(); }
             for(let j=0; j<GAME_HEIGHT; j+=40) { ctx.beginPath(); ctx.moveTo(0,j); ctx.lineTo(GAME_WIDTH,j); ctx.stroke(); }
 
+            // 2. رسم الخطوط المكتملة
             completedPaths.forEach(cp => {
-                ctx.beginPath(); ctx.strokeStyle = cp.color; ctx.lineWidth = 18;
+                ctx.beginPath(); ctx.strokeStyle = cp.color; ctx.lineWidth = LINE_WIDTH;
                 ctx.lineCap = 'round'; ctx.lineJoin = 'round';
                 ctx.moveTo(cp.path[0].x, cp.path[0].y);
                 cp.path.forEach(p => ctx.lineTo(p.x, p.y)); ctx.stroke();
             });
 
+            // 3. رسم الخط الحالي
             if (drawing && currentPath.length > 0) {
-                ctx.beginPath(); ctx.strokeStyle = currentColor; ctx.lineWidth = 18;
+                ctx.beginPath(); ctx.strokeStyle = currentColor; ctx.lineWidth = LINE_WIDTH;
                 ctx.lineCap = 'round'; ctx.lineJoin = 'round';
                 ctx.shadowBlur = 10; ctx.shadowColor = currentColor;
                 ctx.moveTo(currentPath[0].x, currentPath[0].y);
@@ -200,11 +221,12 @@
                 ctx.shadowBlur = 0;
             }
 
+            // 4. رسم الكرات فوق الخطوط لتبدو نظيفة وعميقة
             pairs.forEach(p => {
-                ctx.beginPath(); ctx.arc(p.x, p.y, 28, 0, Math.PI*2);
+                ctx.beginPath(); ctx.arc(p.x, p.y, NODE_RADIUS, 0, Math.PI*2);
                 ctx.fillStyle = p.color; ctx.fill();
                 ctx.strokeStyle = 'white'; ctx.lineWidth = 5; ctx.stroke();
-                // إضافة لمعة للدوائر
+                // لمعة خفيفة
                 ctx.beginPath(); ctx.arc(p.x - 8, p.y - 8, 6, 0, Math.PI*2);
                 ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fill();
             });
@@ -219,9 +241,30 @@
             return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
         }
 
+        // دالة فحص الاصطدامات الذكية
+        function checkCircleCollision(pos) {
+            for (let p of pairs) {
+                if (p === startNode) continue; // تخطي كرة البداية التي انطلقنا منها
+                
+                const dist = Math.hypot(p.x - pos.x, p.y - pos.y);
+                
+                // إذا لمسنا محيط الدائرة المحرم
+                if (dist < COLLISION_THRESHOLD) {
+                    // إذا كانت هذه كرة الهدف الصحيحة (نفس اللون) نسمح بالمرور لإتمام التوصيل
+                    if (p.color === currentColor) {
+                        return false; 
+                    }
+                    // إذا كانت كرة من لون مختلف، نطلق إنذار الاصطدام (خطأ)
+                    return true; 
+                }
+            }
+            return false;
+        }
+
         const handleStart = (e) => {
             const pos = getMousePos(e);
-            const hit = pairs.find(p => Math.hypot(p.x - pos.x, p.y - pos.y) < 45);
+            const hit = pairs.find(p => Math.hypot(p.x - pos.x, p.y - pos.y) < HIT_RADIUS);
+            
             if (hit) {
                 if (audioCtx.state === 'suspended') audioCtx.resume();
                 playSound(440);
@@ -235,15 +278,27 @@
             if (!drawing) return;
             const pos = getMousePos(e);
 
-            // شرط الاختفاء عند الخروج من المربع
+            // حدود الكانفاس
             if (pos.x < 0 || pos.x > GAME_WIDTH || pos.y < 0 || pos.y > GAME_HEIGHT) {
                 cancelPath(); return;
             }
 
-            const intersection = completedPaths.some(cp => cp.path.some(p => Math.hypot(p.x - pos.x, p.y - pos.y) < 12));
+            // التقاطع مع مسارات أخرى ثابتة
+            const intersection = completedPaths.some(cp => cp.path.some(p => Math.hypot(p.x - pos.x, p.y - pos.y) < (LINE_WIDTH / 2 + 2)));
             if (intersection) { cancelPath(); return; }
+
+            // فحص الاصطدام بالكرات الأخرى الخاطئة
+            if (checkCircleCollision(pos)) {
+                cancelPath(); return; 
+            }
             
             currentPath.push(pos); draw();
+
+            // فحص فوري وذكي: إذا اقتربنا من كرة الهدف بنفس اللون أثناء الحركة، نقوم بإنهاء الخط تلقائياً للراحة!
+            const targetNode = pairs.find(p => p.color === currentColor && p !== startNode);
+            if (targetNode && Math.hypot(targetNode.x - pos.x, targetNode.y - pos.y) < HIT_RADIUS) {
+                handleEnd();
+            }
         };
 
         function cancelPath() {
@@ -254,11 +309,12 @@
         const handleEnd = () => {
             if (!drawing) return;
             const pos = currentPath[currentPath.length - 1];
-            const hit = pairs.find(p => Math.hypot(p.x - pos.x, p.y - pos.y) < 45);
+            const hit = pairs.find(p => Math.hypot(p.x - pos.x, p.y - pos.y) < HIT_RADIUS);
             
             if (hit && hit.color === currentColor && hit !== startNode) {
                 currentPath[currentPath.length - 1] = {x: hit.x, y: hit.y};
                 completedPaths.push({color: currentColor, path: [...currentPath]});
+                
                 if (completedPaths.length === pairs.length / 2) {
                     playSound(880); document.getElementById('notification').classList.add('show');
                     setTimeout(() => {
